@@ -52,11 +52,13 @@ Tools are purpose-built rather than raw SQL, because they're easier for an AI to
 Limits:
 - a maximum date range
 - a maximum number of rows returned
-- clear error messages the AI can act on, such as "repo not tracked, tracked repos are: ..."
+- clear error messages the AI can act on, such as "repo not tracked, tracked repos are: ...". Raise these as the SDK's `ToolError`, which passes its message to the AI. Any other exception only shows the AI a generic "Error executing tool ...", and the details go to the server log.
 
 ### GitHub module
 
-This module reads my public repos through the GitHub REST API, using a fine-grained token that is read-only and limited to my repos.
+This module reads my public repos through the GitHub REST API, using a fine-grained token with read-only access to public repositories.
+
+The token can read any public repo on GitHub, not only mine, so the code must limit every call to repos I own.
 
 A first list of tools:
 - `list_repos` - name, description, language, last push, stars
@@ -77,6 +79,8 @@ Every tool call is logged as a JSON line: a call id, the tool, the arguments, th
 
 With the local (stdio) connection, stdout carries the protocol itself. Logs must go to stderr or a file, never stdout, or the connection breaks.
 
+The MCP Inspector shows the server's stderr, but I couldn't find it anywhere in the Claude Code extension for VS Code. Decide in the skeleton milestone whether to also write logs to a file.
+
 ## Version 2: remote, with login and one write tool
 
 To be planned in detail when version 1 is done. The likely scope:
@@ -89,9 +93,9 @@ To be planned in detail when version 1 is done. The likely scope:
 
 - Python 3.12
 - uv for the virtual environment, dependencies and lockfile
-- The official MCP Python SDK (the `mcp` package). Confirm the current version and its API in the spike, because the SDK and the spec change often.
+- The official MCP Python SDK (the `mcp` package), version 2, pinned to `>=2.3,<3`. The server class is `MCPServer`. Older v1 examples call it `FastMCP`.
 - `psycopg` 3 for Postgres
-- `httpx` for GitHub, with `respx` to mock it in tests
+- `httpx` for GitHub, with `respx` to mock it in tests. The SDK itself now depends on `httpx2`, so decide in the GitHub milestone which one to use, after checking whether `respx` supports `httpx2`.
 - `pytest` for tests, `ruff` for linting and formatting
 - Standard library `logging` with a JSON formatter
 - GitHub Actions for CI
@@ -111,13 +115,14 @@ Each milestone is its own branch and PR.
 
 1. **Spike.**
    - Install the SDK and build a single "hello" tool over stdio.
-   - Connect it to the MCP Inspector, Claude Desktop and Claude Code.
+   - Connect it to the MCP Inspector, Claude Desktop and Claude Code. Claude Desktop is still to do, because it isn't installed yet.
    - Confirm how each client registers a local server, where logs go, and how errors appear to the AI.
    - Create the read-only Postgres role on Neon and the read-only GitHub token.
 2. **Skeleton.**
    - `pyproject.toml`, package layout, ruff, pytest and CI.
    - The server entry point and the module registration pattern.
-   - Config from environment variables.
+   - Config from environment variables. The SDK doesn't load `.env` itself, so the server has to.
+   - Point `.mcp.json` at the real server instead of the spike.
    - JSON tool-call logging to stderr.
 3. **Stats module.** The read-only connection, the tools, the schema resource, the limits, and integration tests.
 4. **GitHub module.** The client, the tools, and fixture-based tests.

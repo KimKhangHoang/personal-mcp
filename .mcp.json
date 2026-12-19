@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "personal-mcp-spike": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "${CLAUDE_PROJECT_DIR:-.}", "run", "spike/hello_server.py"]
+    }
+  }
+}
